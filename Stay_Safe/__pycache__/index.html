@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Unsafe Area Alert System</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      font-family: "Poppins", sans-serif;
+      background: linear-gradient(135deg, #141e30, #243b55);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      padding: 40px;
+    }
+
+    h1 {
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 25px 35px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+    }
+
+    input, button {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 8px;
+      border: none;
+      outline: none;
+    }
+
+    input {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+    }
+
+    input::placeholder {
+      color: #ccc;
+    }
+
+    button {
+      background: #00c6ff;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background: #0072ff;
+    }
+
+    #contacts-list {
+      text-align: left;
+      margin-top: 10px;
+    }
+
+    #status {
+      margin-top: 20px;
+      font-weight: bold;
+      font-size: 1.1rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>🚨 Unsafe Area Alert System</h1>
+
+  <div class="card">
+    <input id="username" type="text" placeholder="Your Name" />
+    
+    <div id="contacts-section">
+      <h3>👥 Emergency Contacts</h3>
+      <input id="contact-name" type="text" placeholder="Contact Name" />
+      <input id="contact-number" type="text" placeholder="Contact Number (+91...)" />
+      <button onclick="addContact()">Add Contact</button>
+      <ul id="contacts-list"></ul>
+    </div>
+
+    <button onclick="startTracking()">Start Tracking</button>
+    <p id="status"></p>
+  </div>
+
+  <script>
+    let contacts = JSON.parse(localStorage.getItem("contacts")) || [];
+    let username = localStorage.getItem("username") || "";
+
+    // Pre-fill stored name
+    document.getElementById("username").value = username;
+    updateContactList();
+
+    function addContact() {
+      const name = document.getElementById("contact-name").value.trim();
+      const number = document.getElementById("contact-number").value.trim();
+      if (!name || !number) return alert("Please enter both name and number.");
+      contacts.push({ name, number });
+      localStorage.setItem("contacts", JSON.stringify(contacts));
+      updateContactList();
+      document.getElementById("contact-name").value = "";
+      document.getElementById("contact-number").value = "";
+    }
+
+    function updateContactList() {
+      const list = document.getElementById("contacts-list");
+      list.innerHTML = "";
+      contacts.forEach((c, i) => {
+        const li = document.createElement("li");
+        li.innerHTML = `${c.name} - ${c.number} <button style="margin-left:8px" onclick="removeContact(${i})">❌</button>`;
+        list.appendChild(li);
+      });
+    }
+
+    function removeContact(index) {
+      contacts.splice(index, 1);
+      localStorage.setItem("contacts", JSON.stringify(contacts));
+      updateContactList();
+    }
+
+    function startTracking() {
+      const name = document.getElementById("username").value.trim();
+      if (!name || contacts.length === 0) {
+        alert("Please enter your name and add at least one contact!");
+        return;
+      }
+      localStorage.setItem("username", name);
+      document.getElementById("status").innerText = "📡 Tracking location...";
+
+      navigator.geolocation.watchPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          const res = await fetch("/predict", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: name, lat, lon, contacts })
+          });
+          const data = await res.json();
+          if (data.status === "unsafe") {
+            document.getElementById("status").innerText = "⚠️ Unsafe area detected! Alerts sent.";
+          } else {
+            document.getElementById("status").innerText = "✅ Area safe.";
+          }
+        },
+        (err) => {
+          document.getElementById("status").innerText = "❌ Unable to get GPS location.";
+          console.error(err);
+        },
+        { enableHighAccuracy: true }
+      );
+    }
+  </script>
+</body>
+</html>
